@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Menú Secreto</title>
+    <style>
+        body {
+            background-color: #000000;
+            color: #ffffff;
+            font-family: monospace, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden; 
+            user-select: none;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+        }
+        .container {
+            width: 80%;
+            text-align: left;
+        }
+        #lbl_animado {
+            opacity: 0;
+            font-size: 20px;
+            white-space: pre-wrap;
+            transition: opacity 0.15s ease-in-out;
+        }
+        #lbl_final {
+            opacity: 0;
+            font-size: 14px;
+            white-space: pre-wrap;
+            transition: opacity 0.5s ease-in-out;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <p id="lbl_animado"></p>
+        <p id="lbl_final"></p>
+    </div>
+
+    <script>
+        const URL_API = "https://cifrado-hlqk.onrender.com/api/contenido"; 
+        const TIEMPO_PASO_MS = 150; 
+        const NUM_PASOS = 16;
+        const TIEMPO_ESPERA_MS = 600;
+
+        const lblAnimado = document.getElementById('lbl_animado');
+        const lblFinal = document.getElementById('lbl_final');
+
+        let DATOS_FASES = [];
+        let DATOS_FINAL = "";
+
+        function animar(elemento, inicioOpacidad, finOpacidad, callback) {
+            let paso = 0;
+            const intervalo = setInterval(() => {
+                if (paso >= NUM_PASOS) {
+                    clearInterval(intervalo);
+                    if (callback) callback();
+                    return;
+                }
+                
+                let alpha;
+                if (inicioOpacidad < finOpacidad) {
+                    alpha = inicioOpacidad + (finOpacidad - inicioOpacidad) * (paso / NUM_PASOS);
+                } else {
+                    alpha = inicioOpacidad - (inicioOpacidad - finOpacidad) * (paso / NUM_PASOS);
+                }
+                elemento.style.opacity = alpha;
+                paso++;
+            }, TIEMPO_PASO_MS);
+        }
+
+        function iniciarFase(index) {
+            if (index >= DATOS_FASES.length) {
+                lblAnimado.style.opacity = 0;
+                mostrarTextoFinal();
+                return;
+            }
+            
+            lblAnimado.textContent = DATOS_FASES[index];
+            
+            animar(lblAnimado, 0, 1, () => {
+                setTimeout(() => {
+                    animar(lblAnimado, 1, 0, () => {
+                        iniciarFase(index + 1);
+                    });
+                }, TIEMPO_ESPERA_MS * 2);
+            });
+        }
+
+        function mostrarTextoFinal() {
+            lblFinal.textContent = DATOS_FINAL;
+            lblFinal.style.opacity = 1; 
+        }
+
+        async function cargarDatosRemotos() {
+            try {
+                lblAnimado.style.opacity = 1;
+                lblAnimado.textContent = "Cargando datos...";
+
+                const response = await fetch(URL_API);
+                
+                if (!response.ok) {
+                    throw new Error(`Error HTTP: ${response.status}`);
+                }
+                
+                const datos = await response.json();
+
+                DATOS_FASES = datos.FASES;
+                DATOS_FINAL = datos.FINAL;
+
+                setTimeout(() => {
+                    iniciarFase(0);
+                }, 1000); 
+
+            } catch (error) {
+                console.error("Fallo al cargar la API:", error);
+                lblAnimado.textContent = `[!] Error de Conexión o API: ${error.message}. Verifica la URL: ${URL_API}`;
+                lblAnimado.style.color = 'red';
+                lblAnimado.style.opacity = 1;
+            }
+        }
+
+        cargarDatosRemotos();
+    </script>
+</body>
+</html>
